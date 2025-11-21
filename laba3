@@ -1,0 +1,185 @@
+#include <iostream>
+#include <fstream>
+#include <string>
+#include <vector>
+#include <sstream>
+#include <algorithm>
+#include <limits>
+#include <locale>
+
+using namespace std;
+
+struct Product {
+    string name;
+    double price;
+    int quantity;
+};
+
+static const string FILE_NAME = "products.txt";
+
+vector<Product> loadAll() {
+    vector<Product> list;
+    ifstream in(FILE_NAME);
+    string line;
+    while (getline(in, line)) {
+        if (line.empty()) continue;
+        stringstream ss(line);
+        string name, priceStr, qtyStr;
+        if (!getline(ss, name, ',')) continue;
+        if (!getline(ss, priceStr, ',')) continue;
+        if (!getline(ss, qtyStr)) continue;
+        try {
+            double price = stod(priceStr);
+            int qty = stoi(qtyStr);
+            list.push_back({ name, price, qty });
+        }
+        catch (...) {
+            // Пропустить некорректную строку
+        }
+    }
+    return list;
+}
+
+void saveAll(const vector<Product>& list) {
+    ofstream out(FILE_NAME);
+    for (const auto& p : list) {
+        out << p.name << "," << p.price << "," << p.quantity << "\n";
+    }
+}
+
+void appendOne(const Product& p) {
+    ofstream out(FILE_NAME, ios::app);
+    out << p.name << "," << p.price << "," << p.quantity << "\n";
+}
+
+void addProduct() {
+    Product p;
+    cout << "название: ";
+    getline(cin, p.name);                     // сохраняем введённое название без изменений
+    cout << "цена: ";
+    while (!(cin >> p.price)) {
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        cout << "введите корректное число для цены: ";
+    }
+    cout << "количество: ";
+    while (!(cin >> p.quantity)) {
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        cout << "введите целое число для количества: ";
+    }
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+    appendOne(p);
+    cout << "продукт добавлен." << endl;
+}
+
+void searchProduct() {
+    cout << "введите название: ";
+    string query;
+    getline(cin, query);
+
+    auto list = loadAll();
+    bool found = false;
+    for (const auto& p : list) {
+        if (p.name.find(query) != string::npos) {
+            cout << p.name << ", " << p.price << ", " << p.quantity << endl;
+            found = true;
+        }
+    }
+    if (!found) cout << "ничего нет" << endl;
+}
+
+void sortProducts() {
+    auto list = loadAll();
+    if (list.empty()) {
+        cout << "файл пуст, нечего сортировать." << endl;
+        return;
+    }
+
+    cout << "1 - по цене, 2 - по количеству: ";
+    int ch;
+    while (!(cin >> ch) || (ch != 1 && ch != 2)) {
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        cout << "введите 1 или 2: ";
+    }
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+    if (ch == 1) {
+        sort(list.begin(), list.end(), [](const Product& a, const Product& b) {
+            return a.price < b.price;
+            });
+    }
+    else {
+        sort(list.begin(), list.end(), [](const Product& a, const Product& b) {
+            return a.quantity < b.quantity;
+            });
+    }
+
+    saveAll(list);
+    cout << "сортировка завершена!" << endl;
+}
+
+void findCheapProducts() {
+    cout << "максимальная цена: ";
+    double maxPrice;
+    while (!(cin >> maxPrice)) {
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        cout << "введите корректное число для максимальной цены: ";
+    }
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+    auto list = loadAll();
+    bool found = false;
+    for (const auto& p : list) {
+        if (p.price <= maxPrice) {
+            cout << p.name << ", " << p.price << ", " << p.quantity << endl;
+            found = true;
+        }
+    }
+    if (!found) cout << "продуктов по такой цене не существует" << endl;
+}
+
+void showAll() {
+    auto list = loadAll();
+    for (const auto& p : list) {
+        cout << p.name << ", " << p.price << ", " << p.quantity << endl;
+    }
+}
+
+int main() {
+    // сохранить поведение setlocale как в оригинале
+    setlocale(LC_ALL, "Russian");
+
+    // гарантируем наличие файла
+    {
+
+        ofstream f(FILE_NAME, ios::app);
+    }
+
+    int choice = 0;
+    do {
+        cout << "1. cортировка списка; 2. поиск по цене; 3. добавить новый продукт; 4. поиск по цене поиск продукта; 5. показать всё; 6. Выход\nВыбор: ";
+        if (!(cin >> choice)) {
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            cout << "ошибка ввода" << endl;
+            continue;
+        }
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+        switch (choice) {
+        case 1: sortProducts(); break;
+        case 2: findCheapProducts(); break;
+        case 3: addProduct(); break;
+        case 4: searchProduct(); break;
+        case 5: showAll(); break;
+        case 6: cout << "выход..." << endl; break;
+        default: cout << "ошибка" << endl;
+        }
+    } while (choice != 6);
+
+    return 0;
+}
